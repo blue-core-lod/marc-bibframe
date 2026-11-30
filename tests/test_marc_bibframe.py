@@ -164,6 +164,29 @@ def test_a_series_statement_becomes_one_relation(series_marcxml):
     assert len(relations) == 1
 
 
+def test_the_instance_gets_the_records_admin_metadata(verne_marcxml):
+    """Regression test for patches/0003-instance-admin-metadata.patch.
+
+    Upstream attaches the record's admin metadata to the Work alone, so the
+    Instance arrives with none, and a store that treats a resource without
+    admin metadata as a stub takes the record's own Instance for one.
+    """
+    graph = marcxml_to_graph(verne_marcxml)
+    [work] = graph.subjects(RDF.type, BF.Work)
+    [instance] = graph.subjects(RDF.type, BF.Instance)
+
+    def admin_metadata(subject):
+        return [graph.cbd(node) for node in graph.objects(subject, BF.adminMetadata)]
+
+    work_admin, instance_admin = admin_metadata(work), admin_metadata(instance)
+    assert work_admin and len(instance_admin) == len(work_admin)
+    # the same descriptions, each with blank nodes of its own
+    assert all(any(isomorphic(i, w) for w in work_admin) for i in instance_admin)
+    assert not set(graph.objects(work, BF.adminMetadata)) & set(
+        graph.objects(instance, BF.adminMetadata)
+    )
+
+
 def test_upstream_records_what_is_vendored():
     info = upstream()
     assert info["repository"] == "https://github.com/lcnetdev/marc2bibframe2"
