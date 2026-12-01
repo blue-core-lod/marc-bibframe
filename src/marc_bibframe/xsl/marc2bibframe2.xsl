@@ -430,6 +430,8 @@
         <xsl:when test="$serialization = 'rdfxml'">
           <bf:Instance>
             <xsl:attribute name="rdf:about"><xsl:value-of select="$recordid"/>#Instance</xsl:attribute>
+            <!-- the record describes its Instance as much as its Work -->
+            <xsl:copy-of select="$rAdminMetadata" />
             <!-- pass fields through conversion specs for Instance properties -->
             <xsl:choose>
               <xsl:when test="$vCount880 = 0">

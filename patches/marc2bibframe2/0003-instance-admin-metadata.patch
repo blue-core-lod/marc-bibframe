@@ -1,0 +1,34 @@
+Subject: Give the Instance the record's admin metadata too
+
+The main template builds the record's bf:AdminMetadata once, as
+$rAdminMetadata, and copies it into the bf:Work alone. A MARC
+bibliographic record describes its Instance at least as much as its Work
+(the 001, the 040 and the descriptive conventions are about the
+description of the manifestation), but the Instance comes out with no
+admin metadata at all.
+
+lcnetdev/marc2bibframe2#75 raised where the admin metadata belongs; the
+reply there was that LC copies it to the other entities when loading the
+RDF into its own store. A consumer that doesn't know to do that, and
+treats a resource without admin metadata of its own as a stub described
+by some other record, takes the record's own Instance for one.
+
+Reported upstream as lcnetdev/marc2bibframe2#278.
+
+Copying $rAdminMetadata into the bf:Instance as well gives each its own
+copy (the RDF/XML nests it, so a parser mints separate blank nodes).
+bibframe2marc output is unchanged for the test records.
+
+diff --git a/src/marc_bibframe/xsl/marc2bibframe2.xsl b/src/marc_bibframe/xsl/marc2bibframe2.xsl
+index e813afd..72f2dd2 100644
+--- a/src/marc_bibframe/xsl/marc2bibframe2.xsl
++++ b/src/marc_bibframe/xsl/marc2bibframe2.xsl
+@@ -430,6 +430,8 @@
+         <xsl:when test="$serialization = 'rdfxml'">
+           <bf:Instance>
+             <xsl:attribute name="rdf:about"><xsl:value-of select="$recordid"/>#Instance</xsl:attribute>
++            <!-- the record describes its Instance as much as its Work -->
++            <xsl:copy-of select="$rAdminMetadata" />
+             <!-- pass fields through conversion specs for Instance properties -->
+             <xsl:choose>
+               <xsl:when test="$vCount880 = 0">
