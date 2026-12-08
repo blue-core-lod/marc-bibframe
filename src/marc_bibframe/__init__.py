@@ -17,7 +17,7 @@ from typing import Any, BinaryIO
 import lxml.etree as ET
 import pymarc
 from pymarc.marcxml import record_to_xml
-from rdflib import Graph
+from rdflib import RDF, Graph, Namespace
 
 from marc_bibframe._jsonld import bounded_document, dumps
 from marc_bibframe._minted import blank_default_uris
@@ -62,6 +62,8 @@ __all__ = [
 #: The graph and JSON-LD functions turn the ones minted for headings into blank
 #: nodes unless asked not to, see :func:`marcxml_to_graph`.
 DEFAULT_BASE_URI = "urn:x-marc-bibframe:"
+
+_BF = Namespace("http://id.loc.gov/ontologies/bibframe/")
 
 
 @functools.cache
@@ -143,6 +145,9 @@ def marcxml_to_graph(
 ) -> Graph:
     """Transform MARCXML into BIBFRAME as an rdflib Graph.
 
+    Primary contributions carry only the more specific type so template-based
+    editors place them in the creator field.
+
     Takes the keyword arguments of :func:`marcxml_to_rdfxml`, and one more:
 
     mint_default_uris
@@ -158,6 +163,8 @@ def marcxml_to_graph(
     """
     graph = Graph()
     graph.parse(data=marcxml_to_rdfxml(marcxml, **kwargs), format="xml")
+    for contribution in list(graph.subjects(RDF.type, _BF.PrimaryContribution)):
+        graph.remove((contribution, RDF.type, _BF.Contribution))
     if not mint_default_uris:
         # None is dropped by xslt_params, so the stylesheet's default applies
         baseuri = kwargs.get("baseuri")

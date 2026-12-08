@@ -1,4 +1,7 @@
+from collections import Counter
+
 import pytest
+from pymarc import Field, Indicators, MARCReader, Subfield
 from rdflib import RDF, RDFS, Graph, Literal, Namespace
 from rdflib.compare import isomorphic
 from rdflib.term import Node
@@ -11,6 +14,8 @@ from marc_bibframe import (
     marcxml_to_rdfxml,
     upstream,
 )
+
+from .conftest import FIXTURES
 
 BF = Namespace("http://id.loc.gov/ontologies/bibframe/")
 BFLC = Namespace("http://id.loc.gov/ontologies/bflc/")
@@ -70,6 +75,44 @@ def test_marcxml_to_graph(verne_marcxml):
     graph = marcxml_to_graph(verne_marcxml)
     assert len(graph) > 0
     assert (agent(graph), RDFS.label, Literal(VERNE)) in graph
+
+
+@pytest.mark.parametrize(
+    ("keep_creator", "add_contributor", "expected_types"),
+    [
+        (True, False, [BF.PrimaryContribution]),
+        (True, True, [BF.PrimaryContribution, BF.Contribution]),
+        (False, True, [BF.Contribution]),
+    ],
+    ids=["1xx-only", "1xx-and-7xx", "7xx-only"],
+)
+def test_marc_to_graph_contribution_types(
+    keep_creator, add_contributor, expected_types
+):
+    marc = (FIXTURES / "invisible_ceiling_20261125-2731.mrc").read_bytes()
+    if not keep_creator or add_contributor:
+        [record] = MARCReader(marc)
+        assert record is not None
+        if not keep_creator:
+            record.remove_fields("100")
+        if add_contributor:
+            record.add_ordered_field(
+                Field(
+                    tag="700",
+                    indicators=Indicators("1", " "),
+                    subfields=[Subfield("a", "Example, Jane")],
+                )
+            )
+        marc = record.as_marc()
+
+    graph = marc_to_graph(marc)
+
+    [work] = graph.subjects(RDF.type, BF.Work)
+    contributions = list(graph.objects(work, BF.contribution))
+    assert Counter(
+        tuple(graph.objects(node, RDF.type)) for node in contributions
+    ) == Counter((rdf_type,) for rdf_type in expected_types)
+    assert all(graph.value(node, BF.agent) for node in contributions)
 
 
 def test_marc_to_graph_matches_the_two_step_route(verne_marc, verne_marcxml):
